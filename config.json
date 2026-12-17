@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "username": "injamul3798",
+      "label": "Personal",
+      "token_env": "CONTRIBUTIONS_TOKEN"
+    },
+    {
+      "username": "injamul01-rf",
+      "label": "Professional",
+      "token_env": "CONTRIBUTIONS_TOKEN_PROFESSIONAL"
+    }
+  ]
+}
