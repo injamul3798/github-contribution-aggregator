@@ -12,8 +12,8 @@ from scripts.aggregate_contributions import AggregateResult, DayTotal
 
 CELL = 11
 GAP = 3
-PAD = 20
-LABEL_WIDTH = 32
+PAD = 32
+LABEL_WIDTH = 40
 START_MARKER = "<!-- COMBINED_CONTRIBUTIONS:START -->"
 END_MARKER = "<!-- COMBINED_CONTRIBUTIONS:END -->"
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -25,12 +25,16 @@ THEMES = {
         "background": "#ffffff",
         "text": "#1f2328",
         "muted": "#656d76",
+        "line": "#d0d7de",
+        "accent": "#1a7f37",
         "levels": ("#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"),
     },
     "dark": {
         "background": "#0d1117",
         "text": "#e6edf3",
         "muted": "#8b949e",
+        "line": "#30363d",
+        "accent": "#3fb950",
         "levels": ("#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"),
     },
 }
@@ -43,7 +47,13 @@ class Layout:
     grid_left: int
     grid_top: int
     grid_height: int
-    lines: tuple[str, ...]
+    title_y: int
+    number_y: int
+    label_y: int
+    rule_y: int
+    legend_y: int
+    footer_y: int
+    stat_centers: tuple[int, ...]
 
 
 def render_svg(result: AggregateResult, theme: str) -> str:
@@ -61,28 +71,40 @@ def render_svg(result: AggregateResult, theme: str) -> str:
         ),
         f"<title>{_escape(title)}</title>",
         (
-            f'<rect width="{layout.width}" height="{layout.height}" rx="8" '
-            f'fill="{colors["background"]}"/>'
+            f'<rect x="0.5" y="0.5" width="{layout.width - 1}" height="{layout.height - 1}" rx="12" '
+            f'fill="{colors["background"]}" stroke="{colors["line"]}"/>'
         ),
         (
-            f'<text x="{PAD}" y="{PAD + 16}" font-size="16" font-weight="600" '
+            f'<text x="{PAD}" y="{layout.title_y}" font-size="18" font-weight="600" '
             f'fill="{colors["text"]}">Combined GitHub Contributions</text>'
+        ),
+        (
+            f'<text x="{layout.width - PAD}" y="{layout.title_y}" text-anchor="end" font-size="13" '
+            f'fill="{colors["muted"]}">{_escape(_format_date(result.start_date))} – '
+            f"{_escape(_format_date(result.end_date))}</text>"
         ),
     ]
 
-    text_y = PAD + 38
-    for index, line in enumerate(layout.lines):
-        is_range = index == len(layout.lines) - 1
-        fill = colors["muted"] if is_range else colors["text"]
-        size = 12 if is_range else 13
+    for index, (value, label, emphasize) in enumerate(_stats(result)):
+        center = layout.stat_centers[index]
+        value_fill = colors["accent"] if emphasize else colors["text"]
         parts.append(
-            f'<text x="{PAD}" y="{text_y}" font-size="{size}" fill="{fill}">{_escape(line)}</text>'
+            f'<text x="{center}" y="{layout.number_y}" text-anchor="middle" font-size="22" '
+            f'font-weight="600" fill="{value_fill}" data-role="stat-value">{_escape(value)}</text>'
         )
-        text_y += 18
+        parts.append(
+            f'<text x="{center}" y="{layout.label_y}" text-anchor="middle" font-size="12" '
+            f'fill="{colors["muted"]}" data-role="stat-label">{_escape(label)}</text>'
+        )
+
+    parts.append(
+        f'<line x1="{PAD}" y1="{layout.rule_y}" x2="{layout.width - PAD}" y2="{layout.rule_y}" '
+        f'stroke="{colors["line"]}" stroke-width="1"/>'
+    )
 
     for index, label in labels:
         x = layout.grid_left + index * (CELL + GAP)
-        y = layout.grid_top - 8
+        y = layout.grid_top - 16
         parts.append(
             f'<text x="{x}" y="{y}" font-size="10" fill="{colors["muted"]}">{label}</text>'
         )
@@ -108,10 +130,9 @@ def render_svg(result: AggregateResult, theme: str) -> str:
             )
 
     _append_legend(parts, layout, colors)
-    footer_y = layout.grid_top + layout.grid_height + 48
     parts.append(
-        f'<text x="{PAD}" y="{footer_y}" font-size="11" fill="{colors["muted"]}">'
-        "Daily totals come from GitHub's contribution calendar. Private repository names are not collected."
+        f'<text x="{PAD}" y="{layout.footer_y}" font-size="12" fill="{colors["muted"]}">'
+        "Includes private contribution counts. Repository names are not shown."
         "</text>"
     )
     parts.append("</svg>")
@@ -119,14 +140,33 @@ def render_svg(result: AggregateResult, theme: str) -> str:
 
 
 def layout_for(result: AggregateResult) -> Layout:
-    lines = tuple(_header_lines(result))
     week_count = max(1, len(result.weeks))
     grid_width = week_count * CELL + max(0, week_count - 1) * GAP
     grid_height = 7 * CELL + 6 * GAP
-    width = max(PAD + LABEL_WIDTH + grid_width + PAD, 760)
-    grid_top = PAD + 22 + (len(lines) * 18) + 22
-    height = grid_top + grid_height + 64
-    return Layout(width, height, PAD + LABEL_WIDTH, grid_top, grid_height, lines)
+    width = max(PAD + LABEL_WIDTH + grid_width + PAD, 860)
+    title_y = 46
+    number_y = 96
+    label_y = 126
+    rule_y = 156
+    grid_top = 196
+    legend_y = grid_top + grid_height + 28
+    footer_y = legend_y + 36
+    height = footer_y + 28
+    centers = _stat_centers(len(_stats(result)), width)
+    return Layout(
+        width,
+        height,
+        PAD + LABEL_WIDTH,
+        grid_top,
+        grid_height,
+        title_y,
+        number_y,
+        label_y,
+        rule_y,
+        legend_y,
+        footer_y,
+        centers,
+    )
 
 
 def day_origin(week_index: int, weekday: int, grid_left: int, grid_top: int) -> tuple[int, int]:
@@ -162,17 +202,9 @@ def summary_text(result: AggregateResult) -> str:
 
 
 def render_readme_section(result: AggregateResult) -> str:
-    lines = ["**Combined GitHub Contributions**", ""]
-    for account in result.accounts:
-        note = "includes private counts" if account.includes_private_counts else "visible profile counts"
-        lines.append(f"- {account.label} contributions: {account.total:,} ({note})")
-    lines.extend(
+    del result
+    return "\n".join(
         [
-            f"- Combined contributions: {result.total:,}",
-            f"- Active days: {result.active_days}",
-            f"- Current streak: {_days(result.current_streak)}",
-            f"- Longest streak: {_days(result.longest_streak)}",
-            "",
             "<picture>",
             '  <source media="(prefers-color-scheme: dark)" srcset="assets/contributions-dark.svg" />',
             '  <img alt="Combined GitHub contribution graph" src="assets/contributions-light.svg" width="100%" />',
@@ -180,7 +212,6 @@ def render_readme_section(result: AggregateResult) -> str:
             "",
         ]
     )
-    return "\n".join(lines)
 
 
 def replace_marked_section(text: str, section: str) -> str | None:
@@ -201,18 +232,20 @@ def write_assets(result: AggregateResult, output_dir: Path) -> None:
         _atomic_write(output_dir / name, content)
 
 
-def _header_lines(result: AggregateResult) -> list[str]:
-    lines = []
-    for account in result.accounts:
-        note = "includes private counts" if account.includes_private_counts else "visible profile counts"
-        lines.append(f"{account.label} contributions: {account.total:,} ({note})")
-    lines.append(
-        f"Combined: {result.total:,}    Active days: {result.active_days}    "
-        f"Current streak: {_days(result.current_streak)}    "
-        f"Longest streak: {_days(result.longest_streak)}"
-    )
-    lines.append(f"{_format_date(result.start_date)} – {_format_date(result.end_date)}")
-    return lines
+def _stats(result: AggregateResult) -> list[tuple[str, str, bool]]:
+    stats = [(f"{account.total:,}", account.label, False) for account in result.accounts]
+    stats.append((f"{result.total:,}", "Combined", True))
+    stats.append((f"{result.active_days:,}", "Active days", False))
+    stats.append((str(result.current_streak), "Current streak", False))
+    stats.append((str(result.longest_streak), "Longest streak", False))
+    return stats
+
+
+def _stat_centers(count: int, width: int) -> tuple[int, ...]:
+    if count <= 0:
+        return ()
+    span = width - (2 * PAD)
+    return tuple(int(PAD + (span * (index + 0.5) / count)) for index in range(count))
 
 
 def _levels(result: AggregateResult) -> dict[str, int]:
@@ -251,7 +284,7 @@ def _tooltip(day: DayTotal) -> str:
 
 
 def _append_legend(parts: list[str], layout: Layout, colors: dict) -> None:
-    legend_y = layout.grid_top + layout.grid_height + 16
+    legend_y = layout.legend_y
     squares = 5 * CELL + 4 * GAP
     legend_width = 34 + squares + 36
     legend_x = layout.width - PAD - legend_width
@@ -268,10 +301,6 @@ def _append_legend(parts: list[str], layout: Layout, colors: dict) -> None:
     parts.append(
         f'<text x="{more_x}" y="{legend_y + 9}" font-size="11" fill="{colors["muted"]}">More</text>'
     )
-
-
-def _days(count: int) -> str:
-    return "1 day" if count == 1 else f"{count} days"
 
 
 def _format_date(value: str) -> str:

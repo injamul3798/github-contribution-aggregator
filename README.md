@@ -3,15 +3,6 @@
 Combines the last year of contribution calendars from **injamul3798** and **injamul01-rf** into one heatmap. The image is meant for the personal profile README. GitHub's own contribution graph on each account stays unchanged.
 
 <!-- COMBINED_CONTRIBUTIONS:START -->
-**Combined GitHub Contributions**
-
-- Personal contributions: 221 (includes private counts)
-- Professional contributions: 442 (includes private counts)
-- Combined contributions: 663
-- Active days: 171
-- Current streak: 4 days
-- Longest streak: 13 days
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/contributions-dark.svg" />
   <img alt="Combined GitHub contribution graph" src="assets/contributions-light.svg" width="100%" />

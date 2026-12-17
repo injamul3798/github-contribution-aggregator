@@ -56,14 +56,19 @@ def test_svg_contains_graph_details_for_both_themes() -> None:
     assert "#ffffff" not in dark
     assert "#40c463" in light
     assert "#39d353" in dark
-    assert "Personal contributions:" in light
-    assert f"Combined: {result.total:,}" in light
+    assert "Personal" in light
+    assert f">{result.total:,}<" in light
+    assert "Current streak" in light
     assert "Mon" in light and "Wed" in light and "Fri" in light
     assert ">Sun<" not in light
     assert "Feb" in light and "Apr" in light
     assert "Less" in light and "More" in light
     assert "R&amp;D" in light
-    assert "Private repository names are not collected." in light
+    assert "Repository names are not shown." in light
+    values = [element for element in ET.fromstring(light).iter(f"{SVG}text") if element.attrib.get("data-role") == "stat-value"]
+    labels = [element for element in ET.fromstring(light).iter(f"{SVG}text") if element.attrib.get("data-role") == "stat-label"]
+    assert values and labels
+    assert int(labels[0].attrib["y"]) - int(values[0].attrib["y"]) >= 24
     ET.fromstring(light)
     ET.fromstring(dark)
 
@@ -108,7 +113,7 @@ def test_zero_calendar_still_draws_cells() -> None:
 def test_readme_section_and_markers(tmp_path) -> None:
     result = sample_result()
     section = render_readme_section(result)
-    assert "Personal contributions:" in section
+    assert "contributions-light.svg" in section
     assert "assets/contributions-dark.svg" in section
     assert replace_marked_section("no markers", section) is None
     document = "Intro\n<!-- COMBINED_CONTRIBUTIONS:START -->\nold\n<!-- COMBINED_CONTRIBUTIONS:END -->\nTail\n"
