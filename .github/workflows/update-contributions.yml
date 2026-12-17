@@ -1,0 +1,51 @@
+name: Update contributions
+
+# Schedule and manual runs only. A push trigger would run this again after
+# the bot commit and create a loop.
+on:
+  schedule:
+    - cron: "15 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-contributions
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run tests
+        run: python -m pytest
+
+      - name: Update contribution graph
+        env:
+          CONTRIBUTIONS_TOKEN: ${{ secrets.CONTRIBUTIONS_TOKEN }}
+          CONTRIBUTIONS_TOKEN_PROFESSIONAL: ${{ secrets.CONTRIBUTIONS_TOKEN_PROFESSIONAL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m scripts.main
+
+      - name: Commit graph when it changes
+        run: |
+          git add -- assets/contributions-dark.svg assets/contributions-light.svg README.md
+          if git diff --cached --quiet; then
+            echo "Contribution graph is unchanged."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update combined contribution graph"
+          git push
